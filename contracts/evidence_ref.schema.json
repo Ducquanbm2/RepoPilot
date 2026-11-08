@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RepoPilot EvidenceRef 1.0-rc",
+  "description": "One directed evidence record. Source-range ordering and bounds are checked against the cited source by the producer.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "evidence_id",
+    "repo_id",
+    "commit_sha",
+    "path",
+    "start_line",
+    "end_line",
+    "subject_id",
+    "object_id",
+    "relation",
+    "analysis_method",
+    "evidence_class",
+    "artifact_hash",
+    "schema_version"
+  ],
+  "properties": {
+    "evidence_id": {
+      "type": "string",
+      "pattern": "^ev_[a-f0-9]{64}$"
+    },
+    "repo_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "commit_sha": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "path": {
+      "type": "string",
+      "pattern": "^(?![A-Za-z]:)(?!\\.{1,2}(?:/|$))(?!.*/\\.{1,2}(?:/|$))[^/\\\\\\x00-\\x1f\\x7f]+(?:/[^/\\\\\\x00-\\x1f\\x7f]+)*$"
+    },
+    "start_line": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "end_line": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "subject_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "object_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "relation": {
+      "enum": [
+        "DECLARES",
+        "DEFINED_IN",
+        "IMPORTS",
+        "REFERENCES",
+        "IMPLEMENTS",
+        "CALLS_STATIC",
+        "CALLS_POSSIBLE",
+        "CALLS_OBSERVED",
+        "TEST_REFERENCES",
+        "TEST_COVERS",
+        "FAILS_BEFORE",
+        "PASSES_AFTER",
+        "CHANGED_BY",
+        "FIXED_BY",
+        "BASED_ON"
+      ]
+    },
+    "analysis_method": {
+      "type": "string",
+      "minLength": 1
+    },
+    "evidence_class": {
+      "enum": [
+        "EXACT_STATIC",
+        "CONSERVATIVE_STATIC",
+        "OBSERVED_DYNAMIC",
+        "HISTORICAL",
+        "RETRIEVAL_INFERENCE"
+      ]
+    },
+    "artifact_hash": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "schema_version": {
+      "const": "1.0-rc"
+    }
+  }
+}

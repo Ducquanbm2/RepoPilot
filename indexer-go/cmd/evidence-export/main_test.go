@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"path/filepath"
 	"regexp"
 	"testing"
@@ -56,29 +58,34 @@ func TestNormalizeRepoPath(t *testing.T) {
 }
 
 func TestComputeEvidenceID(t *testing.T) {
-	pattern := regexp.MustCompile(`^ev_[a-f0-9]{64}$`)
-
-	id1 := computeEvidenceID("uber-go/zap", "018b91390e74732e9e40f8d356887b8d06461886", "DECLARES",
-		"package:uber-go/zap@018b9139:go.uber.org/zap/zapcore", "symbol:uber-go/zap@018b9139/go.uber.org/zap/zapcore/interface/Core", "zapcore/core.go", 42, 48)
-
-	if !pattern.MatchString(id1) {
-		t.Errorf("computeEvidenceID() format mismatch: got %s", id1)
+	record := EvidenceRecord{
+		RepoID: "r", CommitSHA: fixtureCommit, Relation: "DECLARES",
+		SubjectID: "package:p", ObjectID: "symbol:s", Path: "p.go",
+		StartLine: 1, EndLine: 2, AnalysisMethod: "go.types",
 	}
-
-	// Determinism
-	id2 := computeEvidenceID("uber-go/zap", "018b91390e74732e9e40f8d356887b8d06461886", "DECLARES",
-		"package:uber-go/zap@018b9139:go.uber.org/zap/zapcore", "symbol:uber-go/zap@018b9139/go.uber.org/zap/zapcore/interface/Core", "zapcore/core.go", 42, 48)
-
-	if id1 != id2 {
-		t.Errorf("computeEvidenceID() is not deterministic: %s != %s", id1, id2)
+	want := "ev_" + fmt.Sprintf("%x", sha256.Sum256([]byte("r\n1111111111111111111111111111111111111111\nDECLARES\npackage:p\nsymbol:s\np.go\n1\n2\ngo.types")))
+	if got := computeEvidenceID(record); got != want || computeEvidenceID(record) != got {
+		t.Fatalf("hash = %s, want %s", got, want)
 	}
-
-	// Different core -> different ID
-	id3 := computeEvidenceID("uber-go/zap", "018b91390e74732e9e40f8d356887b8d06461886", "DEFINED_IN",
-		"package:uber-go/zap@018b9139:go.uber.org/zap/zapcore", "symbol:uber-go/zap@018b9139/go.uber.org/zap/zapcore/interface/Core", "zapcore/core.go", 42, 48)
-
-	if id1 == id3 {
-		t.Errorf("computeEvidenceID() collision across different relations: %s", id1)
+	for name, change := range map[string]func(*EvidenceRecord){
+		"relation": func(r *EvidenceRecord) { r.Relation = "REFERENCES" },
+		"endpoint": func(r *EvidenceRecord) { r.ObjectID = "symbol:t" },
+		"range":    func(r *EvidenceRecord) { r.EndLine++ },
+		"method":   func(r *EvidenceRecord) { r.AnalysisMethod = "CHA" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			modified := record
+			change(&modified)
+			if computeEvidenceID(modified) == want {
+				t.Fatal("identity did not change")
+			}
+		})
+	}
+	record.ArtifactHash = "another hash"
+	record.SchemaVersion = "another version"
+	record.EvidenceClass = "another class"
+	if computeEvidenceID(record) != want {
+		t.Fatal("metadata changed evidence identity")
 	}
 }
 
